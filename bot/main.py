@@ -2,6 +2,7 @@ import logging
 
 import telebot
 
+from bot.activity import ActivityRepository
 from bot.config import load_settings
 from bot.database.database import Database
 from bot.database.repository import HomeworkRepository, UserRepository
@@ -20,13 +21,25 @@ def create_bot():
     homework_repository = HomeworkRepository(database)
     user_repository = UserRepository(database)
     editor_repository = EditorRepository(settings.editors_path)
+    activity_repository = ActivityRepository(
+        settings.activity_path, settings.tracked_users_path
+    )
+    activity_repository.initialize()
     service = HomeworkService(homework_repository, settings.timezone)
     bot = telebot.TeleBot(settings.bot_token)
-    register_user_tracking(bot, user_repository)
+    register_user_tracking(
+        bot, user_repository, activity_repository, settings.main_admin_id
+    )
     register_onboarding_handlers(bot, user_repository)
     register_homework_handlers(bot, service, user_repository)
     register_admin_handlers(
-        bot, service, settings.admin_ids, user_repository, editor_repository
+        bot,
+        service,
+        settings.admin_ids,
+        user_repository,
+        editor_repository,
+        activity_repository,
+        settings.database_path,
     )
     register_fallback_handler(bot)
     return bot

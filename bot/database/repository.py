@@ -59,7 +59,7 @@ class HomeworkRepository:
 
     def list_all(self, group_name: str) -> list[Homework]:
         return self._query(
-            "SELECT * FROM homework WHERE group_name = ? ORDER BY deadline, id",
+            "SELECT * FROM homework WHERE group_name = ? ORDER BY created_at DESC, id DESC",
             (group_name,),
         )
 

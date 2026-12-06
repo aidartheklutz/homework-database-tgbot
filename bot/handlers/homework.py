@@ -4,7 +4,16 @@ from telebot import TeleBot, types
 
 from bot.database.repository import Homework, UserRepository
 from bot.groups import is_valid_group
-from bot.handlers.common import HELP_TEXT, TRACKED_CONTENT_TYPES, send_homework, send_long
+from bot.handlers.common import (
+    ACTIVE_BUTTON,
+    HELP_TEXT,
+    TODAY_BUTTON,
+    TOMORROW_BUTTON,
+    TRACKED_CONTENT_TYPES,
+    main_menu_keyboard,
+    send_homework,
+    send_long,
+)
 from bot.services.homework_service import HomeworkService, parse_history_arguments
 from bot.utils.dates import russian_month
 from bot.utils.formatting import format_grouped_full, format_history_index, format_homework
@@ -41,12 +50,18 @@ def register_homework_handlers(bot: TeleBot, service: HomeworkService, users: Us
 
     @bot.message_handler(commands=["help"])
     def help_command(message):
-        bot.send_message(message.chat.id, HELP_TEXT, parse_mode="HTML")
+        bot.send_message(
+            message.chat.id,
+            HELP_TEXT,
+            parse_mode="HTML",
+            reply_markup=main_menu_keyboard(),
+        )
 
     @bot.message_handler(commands=["about"])
     def about_command(message):
-        bot.send_message(message.chat.id, f"<b>Информация о боте</b>\n\nБот был создан и поддерживается Айдаром Ырысовым специально для групп SEST-1-25 и SEST-2-25. \n✱ <a href='https://t.me/aidartheklutz'>Связаться со мной</a>\n✱ <a href='https://t.me/theklutzcomm'>Мой ТГК</a>\n✱ <a href='https://aidartheklutz.github.io'>Мой сайт</a>\n✱ <a href='https://aidartheklutz.github.io/projects'>Мои проекты</a>\n\nСпасибо <a href='https://macestudios.ru'>Mace Dev</a> за предоставление хостинга.\n\nИсходный код проекта доступен на <a href='https://github.com/aidartheklutz/homework-database-tgbot/tree/sest2_hwbot'>GitHub</a>.\n\nРедактор SEST-1-25: @irfadox\nРедактор SEST-2-25: @aidartheklutz\n\n<i>aidartheklutz 2026</i>", parse_mode="HTML")
+        bot.send_message(message.chat.id, f"<b>Информация о боте</b>\n\nБот был создан и поддерживается Айдаром Ырысовым специально для группы SEST-2-25. \n✱ <a href='https://t.me/aidartheklutz'>Связаться со мной</a>\n✱ <a href='https://t.me/theklutzcomm'>Мой ТГК</a>\n✱ <a href='https://aidartheklutz.github.io'>Мой сайт</a>\n✱ <a href='https://aidartheklutz.github.io/projects'>Мои проекты</a>\n\nСпасибо <a href='https://macestudios.ru'>Mace Dev</a> за предоставление хостинга.\n\n<i>aidartheklutz 2026</i>", parse_mode="HTML")
 
+    @bot.message_handler(func=lambda message: message.text == TODAY_BUTTON)
     @bot.message_handler(commands=["today"])
     def today_command(message):
         items = service.due_on(service.current_time().date(), selected_group(message.chat.id))
@@ -57,6 +72,7 @@ def register_homework_handlers(bot: TeleBot, service: HomeworkService, users: Us
         _send_homework_list(bot, message.chat.id, f"<b>Задания на сегодня</b> (всего: {len(items)}):", items)
 #      _send_homework_list(bot, message.chat.id, f"<b>Homework due today</b> (total: {len(items)}):", items)
 
+    @bot.message_handler(func=lambda message: message.text == TOMORROW_BUTTON)
     @bot.message_handler(commands=["tmrw"])
     def tomorrow_command(message):
         items = service.due_on(service.current_time().date() + timedelta(days=1), selected_group(message.chat.id))
@@ -67,9 +83,10 @@ def register_homework_handlers(bot: TeleBot, service: HomeworkService, users: Us
         _send_homework_list(bot, message.chat.id, f"<b>Задания на завтра</b> (всего: {len(items)}):", items)
 #      _send_homework_list(bot, message.chat.id, f"<b>Homework due tomorrow</b> (total: {len(items)}):", items)
 
+    @bot.message_handler(func=lambda message: message.text == ACTIVE_BUTTON)
     @bot.message_handler(commands=["active"])
     def active_command(message):
-        argument = _command_argument(message.text)
+        argument = "" if message.text == ACTIVE_BUTTON else _command_argument(message.text)
         if argument.casefold() == "all":
             items = service.active_homework(selected_group(message.chat.id))
             if not items:

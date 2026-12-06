@@ -2,7 +2,7 @@ from telebot import TeleBot, types
 
 from bot.database.repository import UserRepository
 from bot.groups import GROUPS, is_valid_group
-from bot.handlers.common import HELP_TEXT, TRACKED_CONTENT_TYPES
+from bot.handlers.common import HELP_TEXT, TRACKED_CONTENT_TYPES, main_menu_keyboard
 
 
 def start_text(group_name: str | None) -> str:
@@ -17,12 +17,19 @@ def group_button() -> types.InlineKeyboardMarkup:
 
 
 def send_start(bot: TeleBot, chat_id: int, users: UserRepository) -> None:
+    group_name = users.get_group(chat_id)
     bot.send_message(
         chat_id,
-        start_text(users.get_group(chat_id)),
+        start_text(group_name),
         parse_mode="HTML",
-        reply_markup=group_button(),
+        reply_markup=main_menu_keyboard() if is_valid_group(group_name) else group_button(),
     )
+    if is_valid_group(group_name):
+        bot.send_message(
+            chat_id,
+            "Чтобы изменить выбранную группу, нажмите кнопку ниже:",
+            reply_markup=group_button(),
+        )
 
 
 def register_onboarding_handlers(bot: TeleBot, users: UserRepository) -> None:

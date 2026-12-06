@@ -25,6 +25,10 @@ Telegram bot for the SEST-1-25 and SEST-2-25 groups. Students choose their group
 - `/notify` – notify users in the editor's assigned group
 - `/add_sest1` – head admin: add a SEST-1-25 editor by Telegram ID
 - `/del_sest1` – head admin: remove a SEST-1-25 editor by Telegram ID
+- `/copy_db` – head admin: send the current `homework.db` file
+- `/send_activity` – head admin: send `User activity.json`
+- `/track_user ID-or-username` – head admin: forward that user's future activity to the main admin
+- `/untrack_user ID-or-username-or-all` – head admin: stop forwarding activity
 
 Head admins configured through `ADMIN_IDS` publish and notify SEST-2-25 by default. SEST-1-25 editor IDs are stored in `editors.json`; they can only publish, edit, delete, and notify within SEST-1-25. For `/edit` and `/delete`, a head admin can choose either group.
 
@@ -85,8 +89,11 @@ After `/share` the bot asks for subject, description (text or photo with caption
    ```
    BOT_TOKEN=your_telegram_bot_token
    ADMIN_IDS=123456789,987654321
+   MAIN_ADMIN_ID=123456789
    DATABASE_PATH=homework.db
    EDITORS_PATH=editors.json
+   ACTIVITY_PATH=User activity.json
+   TRACKED_USERS_PATH=tracked_users.json
    TIMEZONE=Asia/Bishkek
    ```
 
@@ -96,6 +103,8 @@ After `/share` the bot asks for subject, description (text or photo with caption
    ```
 
 `homework.db` is created automatically next to the entry point. Existing homework is migrated to SEST-2-25, while existing users are asked to choose a group. Status (active / past) is computed from `start_at` and `deadline` in the configured timezone. Neither `.env` nor the runtime `editors.json` should be committed; both are listed in `.gitignore`.
+
+`User activity.json` stores each user's Telegram ID, latest username, and received-message count. `tracked_users.json` stores the private tracking selection. `MAIN_ADMIN_ID` must also be present in `ADMIN_IDS`; when omitted, the first ID in `ADMIN_IDS` is used. These files are separate from SQLite, so activity collection does not change the homework database schema.
 
 ## Deployment
 

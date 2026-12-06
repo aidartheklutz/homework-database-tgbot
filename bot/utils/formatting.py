@@ -15,9 +15,15 @@ def display_date(value: datetime) -> str:
     return value.strftime("%d.%m.%Y")
 
 
+def display_deadline(value: datetime) -> str:
+    if value.hour == 23 and value.minute == 59:
+        return display_date(value)
+    return value.strftime("%d.%m.%Y %H:%M")
+
+
 def format_homework(homework: Homework) -> str:
-    return f"<b>{html.escape(homework.subject)}</b>\nОт: {display_date(homework.start_at)}\nДо: {display_date(homework.deadline)}\n\n{homework.description}"
-#  return f"<b>{html.escape(homework.subject)}</b>\nFrom: {display_date(homework.start_at)}\nTo: {display_date(homework.deadline)}\n\n{homework.description}"
+    return f"<b>{html.escape(homework.subject)}</b>\nОт: {display_date(homework.start_at)}\nДо: {display_deadline(homework.deadline)}\n\n{homework.description}"
+#  return f"<b>{html.escape(homework.subject)}</b>\nFrom: {display_date(homework.start_at)}\nTo: {display_deadline(homework.deadline)}\n\n{homework.description}"
 
 
 def format_grouped_full(items: list[Homework]) -> str:

@@ -1,7 +1,10 @@
-from telebot import TeleBot
+import logging
 
+from telebot import TeleBot, types
+
+from bot.activity import ActivityRepository
 from bot.database.repository import Homework, UserRepository
-from bot.utils.formatting import format_homework, split_message
+from bot.utils.formatting import MAX_MESSAGE_LENGTH, format_homework, split_message
 
 TRACKED_CONTENT_TYPES = [
     "text",
@@ -16,6 +19,20 @@ TRACKED_CONTENT_TYPES = [
     "location",
     "contact",
 ]
+
+ACTIVE_BUTTON = "Актуальные задания"
+TODAY_BUTTON = "Дз на сегодня"
+TOMORROW_BUTTON = "Дз на завтра"
+
+
+def main_menu_keyboard() -> types.ReplyKeyboardMarkup:
+    keyboard = types.ReplyKeyboardMarkup(resize_keyboard=True, is_persistent=True)
+    keyboard.row(types.KeyboardButton(ACTIVE_BUTTON))
+    keyboard.row(
+        types.KeyboardButton(TODAY_BUTTON),
+        types.KeyboardButton(TOMORROW_BUTTON),
+    )
+    return keyboard
 
 
 def send_long(bot: TeleBot, chat_id: int, text: str, **kwargs) -> None:
@@ -35,15 +52,49 @@ def send_homework(bot: TeleBot, chat_id: int, homework: Homework) -> None:
         send_long(bot, chat_id, text, parse_mode="HTML")
 
 
-def register_user_tracking(bot: TeleBot, users: UserRepository) -> None:
+def register_user_tracking(
+    bot: TeleBot,
+    users: UserRepository,
+    activity: ActivityRepository,
+    main_admin_id: int,
+) -> None:
     def remember(message) -> bool:
         if message.chat and message.chat.type == "private":
             users.upsert(message.chat.id)
+        if message.from_user:
+            is_tracked = activity.record_message(
+                message.from_user.id, message.from_user.username
+            )
+            if is_tracked:
+                try:
+                    bot.send_message(
+                        main_admin_id,
+                        _tracked_activity_text(message),
+                    )
+                except Exception:
+                    logging.getLogger(__name__).exception(
+                        "Could not send tracked-user activity to the main admin"
+                    )
         return False
 
     @bot.message_handler(func=remember, content_types=TRACKED_CONTENT_TYPES)
     def _remember_user(message):
         pass
+
+
+def _tracked_activity_text(message) -> str:
+    username = message.from_user.username
+    user_label = f"@{username}" if username else str(message.from_user.id)
+    if message.content_type == "text":
+        content = message.text or "[пустое текстовое сообщение]"
+    elif message.caption:
+        content = f"[{message.content_type}] {message.caption}"
+    else:
+        content = f"[{message.content_type}]"
+    text = f"Пользователь {user_label} отправил сообщение: {content}"
+    if len(text) <= MAX_MESSAGE_LENGTH:
+        return text
+    return text[: MAX_MESSAGE_LENGTH - 3] + "..."
 
 
 HELP_TEXT = """<b>Список команд</b>

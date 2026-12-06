@@ -1,6 +1,10 @@
 .env
 editors.json
 editors.json.tmp
+User activity.json
+User activity.json.tmp
+tracked_users.json
+tracked_users.json.tmp
 *.db
 __pycache__/
 .pytest_cache/

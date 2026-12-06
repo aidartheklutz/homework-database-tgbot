@@ -1,10 +1,12 @@
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 
 from telebot import TeleBot, types
 from telebot.apihelper import ApiTelegramException
 from telebot.formatting import apply_html_entities
 
+from bot.activity import ActivityRepository
 from bot.database.repository import UserRepository
 from bot.editors import EditorRepository
 from bot.groups import GROUPS, SEST1, SEST2
@@ -46,12 +48,19 @@ class AdminState:
     values: dict = field(default_factory=dict)
 
 
+def _command_argument(text: str | None) -> str:
+    parts = (text or "").split(maxsplit=1)
+    return parts[1].strip() if len(parts) == 2 else ""
+
+
 def register_admin_handlers(
     bot: TeleBot,
     service: HomeworkService,
     admin_ids: frozenset[int],
     users: UserRepository,
     editors: EditorRepository,
+    activity: ActivityRepository,
+    database_path: Path,
 ) -> None:
     states: dict[int, AdminState] = {}
 
@@ -111,8 +120,100 @@ def register_admin_handlers(
             return
         commands = "/share\n/edit\n/delete\n/notify\n/cancel"
         if is_head_admin(message.from_user.id):
-            commands += "\n/announcement\n/add_sest1\n/del_sest1"
+            commands += (
+                "\n/announcement\n/add_sest1\n/del_sest1"
+                "\n/copy_db\n/send_activity\n/track_user\n/untrack_user"
+            )
         bot.send_message(message.chat.id, commands)
+
+    @bot.message_handler(commands=["copy_db"])
+    def copy_database_command(message):
+        if not is_head_admin(message.from_user.id):
+            deny(message)
+            return
+        if not database_path.is_file():
+            bot.send_message(message.chat.id, "Файл базы данных не найден.")
+            return
+        with database_path.open("rb") as database_file:
+            bot.send_document(
+                message.chat.id,
+                database_file,
+                visible_file_name=database_path.name,
+            )
+
+    @bot.message_handler(commands=["send_activity"])
+    def send_activity_command(message):
+        if not is_head_admin(message.from_user.id):
+            deny(message)
+            return
+        activity.initialize()
+        with activity.activity_path.open("rb") as activity_file:
+            bot.send_document(
+                message.chat.id,
+                activity_file,
+                visible_file_name=activity.activity_path.name,
+            )
+
+    @bot.message_handler(commands=["track_user"])
+    def track_user_command(message):
+        if not is_head_admin(message.from_user.id):
+            deny(message)
+            return
+        selector = _command_argument(message.text)
+        if not selector:
+            bot.send_message(
+                message.chat.id,
+                "Используйте /track_user [Telegram ID или username].",
+            )
+            return
+        try:
+            changed, label = activity.track(selector)
+        except ValueError:
+            bot.send_message(
+                message.chat.id,
+                "Укажите корректный Telegram ID или username без пробелов.",
+            )
+            return
+        text = (
+            f"Отслеживание пользователя {label} включено."
+            if changed
+            else f"Пользователь {label} уже отслеживается."
+        )
+        bot.send_message(message.chat.id, text)
+
+    @bot.message_handler(commands=["untrack_user"])
+    def untrack_user_command(message):
+        if not is_head_admin(message.from_user.id):
+            deny(message)
+            return
+        selector = _command_argument(message.text)
+        if not selector:
+            bot.send_message(
+                message.chat.id,
+                "Используйте /untrack_user [Telegram ID, username или all].",
+            )
+            return
+        try:
+            removed, label = activity.untrack(selector)
+        except ValueError:
+            bot.send_message(
+                message.chat.id,
+                "Укажите корректный Telegram ID, username или all.",
+            )
+            return
+        if label == "all":
+            text = (
+                f"Отслеживание отключено для всех ({removed})."
+                if removed
+                else "Список отслеживаемых пользователей уже пуст."
+            )
+        else:
+            text = (
+                f"Отслеживание пользователя {label} отключено."
+                if removed
+                else f"Пользователь {label} не отслеживался."
+            )
+        bot.send_message(message.chat.id, text)
 
     @bot.message_handler(commands=["share"])
     def share_command(message):
