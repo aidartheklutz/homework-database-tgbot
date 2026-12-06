@@ -12,6 +12,7 @@ class Settings:
     admin_ids: frozenset[int]
     main_admin_id: int
     database_path: Path
+    reminders_path: Path
     editors_path: Path
     activity_path: Path
     tracked_users_path: Path
@@ -51,6 +52,7 @@ def load_settings() -> Settings:
         admin_ids=admin_ids,
         main_admin_id=main_admin_id,
         database_path=Path(os.getenv("DATABASE_PATH", "homework.db")),
+        reminders_path=Path(os.getenv("REMINDERS_PATH", "reminders.db")),
         editors_path=Path(os.getenv("EDITORS_PATH", "editors.json")),
         activity_path=Path(os.getenv("ACTIVITY_PATH", "User activity.json")),
         tracked_users_path=Path(

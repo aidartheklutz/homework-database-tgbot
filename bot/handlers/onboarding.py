@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from telebot import TeleBot, types
 
 from bot.database.repository import UserRepository
@@ -32,7 +34,11 @@ def send_start(bot: TeleBot, chat_id: int, users: UserRepository) -> None:
         )
 
 
-def register_onboarding_handlers(bot: TeleBot, users: UserRepository) -> None:
+def register_onboarding_handlers(
+    bot: TeleBot,
+    users: UserRepository,
+    on_group_selected: Callable[[int, str], None] | None = None,
+) -> None:
     @bot.message_handler(commands=["start"])
     def start_command(message):
         send_start(bot, message.chat.id, users)
@@ -61,6 +67,8 @@ def register_onboarding_handlers(bot: TeleBot, users: UserRepository) -> None:
             bot.answer_callback_query(call.id, "Неизвестная группа.")
             return
         users.set_group(call.message.chat.id, group_name)
+        if on_group_selected:
+            on_group_selected(call.message.chat.id, group_name)
         bot.answer_callback_query(call.id, f"Выбрана группа {group_name}")
         send_start(bot, call.message.chat.id, users)
 

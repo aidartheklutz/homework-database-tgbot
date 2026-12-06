@@ -61,6 +61,7 @@ def register_admin_handlers(
     editors: EditorRepository,
     activity: ActivityRepository,
     database_path: Path,
+    reminders_path: Path,
 ) -> None:
     states: dict[int, AdminState] = {}
 
@@ -131,15 +132,19 @@ def register_admin_handlers(
         if not is_head_admin(message.from_user.id):
             deny(message)
             return
-        if not database_path.is_file():
-            bot.send_message(message.chat.id, "Файл базы данных не найден.")
-            return
-        with database_path.open("rb") as database_file:
-            bot.send_document(
-                message.chat.id,
-                database_file,
-                visible_file_name=database_path.name,
-            )
+        for current_path in (database_path, reminders_path):
+            if not current_path.is_file():
+                bot.send_message(
+                    message.chat.id,
+                    f"Файл базы данных {current_path.name} не найден.",
+                )
+                continue
+            with current_path.open("rb") as database_file:
+                bot.send_document(
+                    message.chat.id,
+                    database_file,
+                    visible_file_name=current_path.name,
+                )
 
     @bot.message_handler(commands=["send_activity"])
     def send_activity_command(message):
